@@ -24,7 +24,7 @@ When the VM is up (or the launch is blocked) it opens an issue (GitHub emails yo
 
 ## Minutes
 
-- Public repo: unlimited free Actions minutes, so edit the cron in `.github/workflows/kadence.yml` to `*/10 * * * *`.
-- Private repo: 2000 free minutes/month, so keep the default every 30 minutes.
+- Each run loops: one launch attempt every 5 minutes for about 5h40m, and a new run starts every 6 hours.
+- This needs a **public** repo (unlimited free Actions minutes). On a private repo it would use the 2000 free minutes in under 6 days; switch to one attempt per run first.
 
 Never commit the `.pem` key or the OCI config. `.gitignore` blocks them.

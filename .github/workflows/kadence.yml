@@ -2,9 +2,10 @@ name: Kadence VM retry
 
 on:
   schedule:
-    # Every 10 min (repo is public = unlimited Actions minutes).
-    # If you make the repo private again, change to "*/30 * * * *" (2000 free min/month).
-    - cron: "*/10 * * * *"
+    # Each run loops (one attempt every 5 min for ~5h40m), so start a new run every 6 hours.
+    # Repo is public = unlimited Actions minutes. If you make it private, this would use up
+    # the free minutes quickly: switch back to a single attempt per run first.
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -19,7 +20,7 @@ permissions:
 jobs:
   launch:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 355
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -81,18 +82,31 @@ jobs:
             echo "key_file=$HOME/.oci/oci_api_key.pem"
           } > ~/.oci/config
 
-      - name: Attempt launch (one try)
+      - name: Retry launch every 5 min for ~5h40m
         id: launch
         env:
           KADENCE_NO_JITTER: "1"
         run: |
           set +e
-          python create_kadence.py 2>&1 | tee out.txt
-          code=${PIPESTATUS[0]}
-          last=$(tail -n 1 out.txt)
+          END=$((SECONDS + 340*60))
+          n=0; errs=0
+          while true; do
+            n=$((n+1))
+            echo "=== attempt $n at $(date -u +%H:%M:%S) UTC ==="
+            python create_kadence.py 2>&1 | tee out.txt
+            code=${PIPESTATUS[0]}
+            last=$(tail -n 1 out.txt)
+            case "$last" in
+              KADENCE_RUNNING*|KADENCE_BLOCKED*) break ;;
+            esac
+            if [ "$code" != "0" ]; then errs=$((errs+1)); else errs=0; fi
+            [ "$errs" -ge 3 ] && break
+            [ "$SECONDS" -ge "$END" ] && break
+            sleep 300
+          done
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "last=$last" >> "$GITHUB_OUTPUT"
-          echo "### $last" >> "$GITHUB_STEP_SUMMARY"
+          echo "### $last (after $n attempts)" >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
       - name: VM is up - notify and stop retrying
