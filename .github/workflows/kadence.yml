@@ -128,3 +128,7 @@ jobs:
       - name: Unexpected error - fail the run (GitHub emails you)
         if: steps.launch.outputs.code != '0' && !startsWith(steps.launch.outputs.last, 'KADENCE_BLOCKED')
         run: exit 1
+
+      - name: No VM yet - start the next run so it never depends on the cron schedule
+        if: startsWith(steps.launch.outputs.last, 'KADENCE_NO_CAPACITY') || startsWith(steps.launch.outputs.last, 'KADENCE_PENDING')
+        run: gh workflow run kadence.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
